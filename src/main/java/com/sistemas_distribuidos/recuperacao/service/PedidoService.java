@@ -71,7 +71,7 @@ public class PedidoService {
 
     // CREATE
     @Transactional
-    public PedidoReadDTO criarPedido(PedidoCreateDTO request) {
+    public synchronized PedidoReadDTO criarPedido(PedidoCreateDTO request) {
         Cliente cliente = clienteRepository.findById(request.clienteId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
                         "Cliente id " + request.clienteId() + " não encontrado"));
@@ -113,7 +113,7 @@ public class PedidoService {
 
     // UPDATE
     @Transactional
-    public PedidoReadDTO alterarPedido(Integer pedidoId, PedidoUpdateDTO request) {
+    public synchronized PedidoReadDTO alterarPedido(Integer pedidoId, PedidoUpdateDTO request) {
         Pedido pedido = pedidoRepository.findByIdAndAtivoTrue(pedidoId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
                         "Pedido com id " + pedidoId + " não foi encontrado"));
@@ -143,7 +143,7 @@ public class PedidoService {
     }
 
     @Transactional
-    public PedidoReadDTO acusarEntregaPedido(Integer pedidoId) {
+    public synchronized PedidoReadDTO acusarEntregaPedido(Integer pedidoId) {
         Pedido pedido = pedidoRepository.findByIdAndAtivoTrue(pedidoId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
                         "Pedido com id " + pedidoId + " não foi encontrado"));
@@ -159,7 +159,7 @@ public class PedidoService {
 
     // SOFT DELETE (Decisão tomada para manter consistência entre bancos)
     @Transactional
-    public void deletarPedido(Integer pedidoId) {
+    public synchronized void deletarPedido(Integer pedidoId) {
         Pedido pedido = pedidoRepository.findByIdAndAtivoTrue(pedidoId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
                         "Pedido com id " + pedidoId + " não foi encontrado"));
@@ -178,7 +178,7 @@ public class PedidoService {
     // Método que seguidores vão usar para processar mensagem de replicação vinda do
     // lider
     @Transactional
-    public void aplicarReplicacao(Pedido pedidoRecebido) {
+    public synchronized void aplicarReplicacao(Pedido pedidoRecebido) {
         // Busca o registro local no banco do seguidor (se já existir)
         Pedido pedidoLocal = pedidoRepository.findById(pedidoRecebido.getId()).orElse(null);
 
