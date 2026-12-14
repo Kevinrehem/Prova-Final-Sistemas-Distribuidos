@@ -6,6 +6,8 @@ import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
@@ -22,7 +24,6 @@ import com.sistemas_distribuidos.recuperacao.repository.ClienteRepository;
 import com.sistemas_distribuidos.recuperacao.repository.ItemRepository;
 import com.sistemas_distribuidos.recuperacao.repository.PedidoRepository;
 
-import jakarta.annotation.PostConstruct;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -39,17 +40,21 @@ public class PedidoService {
     private final AtomicInteger geradorIdPedido = new AtomicInteger(0);
     private final AtomicLong geradorLogSequencia = new AtomicLong(0);
 
-    @PostConstruct
+    @EventListener(ApplicationReadyEvent.class)
     public void inicializaContadores() {
         sincronizarContadoresBanco();
     }
 
     public void sincronizarContadoresBanco() {
-        int maxId = pedidoRepository.findMaxId();
-        long maxLog = pedidoRepository.findMaxLogSequencia();
-        geradorIdPedido.set(maxId);
-        geradorLogSequencia.set(maxLog);
-        log.info("[PedidoService] Contadores inicializados -> maxId={}, maxLog={}", maxId, maxLog);
+        try {
+            int maxId = pedidoRepository.findMaxId();
+            long maxLog = pedidoRepository.findMaxLogSequencia();
+            geradorIdPedido.set(maxId);
+            geradorLogSequencia.set(maxLog);
+            log.info("[PedidoService] Contadores inicializados -> maxId={}, maxLog={}", maxId, maxLog);
+        } catch (Exception e) {
+            log.warn("[PedidoService] Tabela pedidos ainda não populada, iniciando contadores em 0.");
+        }
     }
 
     // CREATE
@@ -154,7 +159,8 @@ public class PedidoService {
 
     }
 
-    // Método que seguidores vão usar para processar mensagem de replicação vinda do líder
+    // Método que seguidores vão usar para processar mensagem de replicação vinda do
+    // líder
     @Transactional
     public void aplicarReplicacao(Pedido pedidoRecebido) {
         // Busca o registro local no banco do seguidor (se já existir)
@@ -209,7 +215,8 @@ public class PedidoService {
             }
         }
 
-        // Salva o pedido replicado e atualiza os contadores locais caso este nó vire líder no futuro
+        // Salva o pedido replicado e atualiza os contadores locais caso este nó vire
+        // líder no futuro
         pedidoRepository.save(alvo);
         sincronizarContadoresBanco();
     }
