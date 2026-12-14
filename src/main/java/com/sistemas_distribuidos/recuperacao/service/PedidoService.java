@@ -7,11 +7,13 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 
 import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.context.event.EventListener;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
+import com.sistemas_distribuidos.recuperacao.cluster.MqttReplicacaoService;
 import com.sistemas_distribuidos.recuperacao.dto.create.ItemPedidoCreateDTO;
 import com.sistemas_distribuidos.recuperacao.dto.create.PedidoCreateDTO;
 import com.sistemas_distribuidos.recuperacao.dto.read.PedidoReadDTO;
@@ -25,20 +27,30 @@ import com.sistemas_distribuidos.recuperacao.repository.ItemRepository;
 import com.sistemas_distribuidos.recuperacao.repository.PedidoRepository;
 
 import jakarta.transaction.Transactional;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 @Service
 @Slf4j
-@RequiredArgsConstructor
 public class PedidoService {
 
     private final PedidoRepository pedidoRepository;
     private final ItemRepository itemRepository;
     private final ClienteRepository clienteRepository;
+    private final MqttReplicacaoService mqttReplicacaoService;
 
     private final AtomicInteger geradorIdPedido = new AtomicInteger(0);
     private final AtomicLong geradorLogSequencia = new AtomicLong(0);
+
+    public PedidoService(
+        PedidoRepository pedidoRepository,
+        ItemRepository itemRepository,
+        ClienteRepository clienteRepository,
+        @Lazy MqttReplicacaoService mqttReplicacaoService) {
+    this.pedidoRepository = pedidoRepository;
+    this.itemRepository = itemRepository;
+    this.clienteRepository = clienteRepository;
+    this.mqttReplicacaoService = mqttReplicacaoService;
+}
 
     @EventListener(ApplicationReadyEvent.class)
     public void inicializaContadores() {
@@ -77,6 +89,7 @@ public class PedidoService {
         vincularItensEBaixarEstoque(pedido, request.itensPedido());
 
         Pedido salvo = pedidoRepository.save(pedido);
+        mqttReplicacaoService.publicarReplicacao(salvo);
 
         return PedidoReadDTO.fromEntity(salvo);
 
@@ -123,6 +136,7 @@ public class PedidoService {
         pedido.setLogSequencia(geradorLogSequencia.incrementAndGet());
 
         Pedido atualizado = pedidoRepository.save(pedido);
+        mqttReplicacaoService.publicarReplicacao(atualizado);
 
         return PedidoReadDTO.fromEntity(atualizado);
 
@@ -138,6 +152,7 @@ public class PedidoService {
         pedido.setUpdatedAt(LocalDateTime.now());
         pedido.setLogSequencia(geradorLogSequencia.incrementAndGet());
         Pedido entregue = pedidoRepository.save(pedido);
+        mqttReplicacaoService.publicarReplicacao(entregue);
 
         return PedidoReadDTO.fromEntity(entregue);
     }
@@ -155,7 +170,8 @@ public class PedidoService {
         pedido.setUpdatedAt(LocalDateTime.now());
         pedido.setLogSequencia(geradorLogSequencia.incrementAndGet());
 
-        pedidoRepository.save(pedido);
+        Pedido deletado = pedidoRepository.save(pedido);
+        mqttReplicacaoService.publicarReplicacao(deletado);
 
     }
 

@@ -59,7 +59,57 @@ public class EleicaoService {
     }
  
     public void iniciarEleicao() {
+        if (!clusterState.iniciarFlagEleicao()) {
+            return;
+        }
 
+        try {
+            int meuId = clusterState.getNodeId();
+            boolean nodeMaiorRespondeu = false;
+
+            for (Map.Entry<Integer, String> peer: clusterState.getPeers().entrySet()) {
+                if(peer.getKey() > meuId) {
+                    try {
+                        restClient.post()
+                            .uri(peer.getValue() + "/cluster/eleicao")
+                            .retrieve()
+                            .toBodilessEntity();
+                        nodeMaiorRespondeu = true;
+                        log.info("[EleicaoService]: Nó {} respondeu OK à eleição. Aguardando coordenador... ", peer.getKey());
+                    } catch (Exception e) {
+                        log.debug("[EleicaoService]: Nó {} (maior) não respondeu.", peer.getKey());
+                    }
+                }
+            }
+
+            if (!nodeMaiorRespondeu) {
+                assumirLideranca();
+            }
+
+        } finally {
+            clusterState.finalizarFlagEleicao();
+        }
+
+
+    }
+
+    public void assumirLideranca() {
+        int meuId = clusterState.getNodeId();
+        clusterState.definirLider(meuId);
+        pedidoService.sincronizarContadoresBanco();
+        log.info("[EleicaoService]: *** NODE {} ASSUMIU LIDERANÇA ***", meuId);
+
+        for (Map.Entry<Integer, String> peer: clusterState.getPeers().entrySet()) {
+            if (peer.getKey() == meuId) continue;
+            try {
+                restClient.post()
+                    .uri(peer.getValue() + "/cluster/coordenador?liderId=" + meuId)
+                    .retrieve()
+                    .toBodilessEntity();
+            } catch (Exception ignored) {
+
+            }
+        }
     }
 
 }
