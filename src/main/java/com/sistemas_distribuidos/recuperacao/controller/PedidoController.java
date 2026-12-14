@@ -66,7 +66,9 @@ public class PedidoController {
                     .retrieve()
                     .toEntity(PedidoReadDTO.class);
         }
-        return ResponseEntity.status(HttpStatus.CREATED).body(pedidoService.criarPedido(request));
+        synchronized(pedidoService) {
+            return ResponseEntity.status(HttpStatus.CREATED).body(pedidoService.criarPedido(request));
+        }
     }
 
     @GetMapping("/pedidos")
@@ -93,7 +95,10 @@ public class PedidoController {
                     .retrieve()
                     .toEntity(PedidoReadDTO.class);
         }
-        return ResponseEntity.ok(pedidoService.alterarPedido(id, request));
+
+        synchronized(pedidoService){
+            return ResponseEntity.ok(pedidoService.alterarPedido(id, request));
+        }
     }
 
     @PatchMapping("/pedidos/{id}/entregar")
@@ -105,7 +110,9 @@ public class PedidoController {
                     .retrieve()
                     .toEntity(PedidoReadDTO.class);
         }
-        return ResponseEntity.ok(pedidoService.acusarEntregaPedido(id));
+        synchronized(pedidoService) {
+            return ResponseEntity.ok(pedidoService.acusarEntregaPedido(id));
+        }
     }
 
     @DeleteMapping("/pedidos/{id}")
@@ -116,9 +123,12 @@ public class PedidoController {
                     .uri(obterUrlLiderOuErro() + "/api/pedidos/" + id)
                     .retrieve()
                     .toBodilessEntity();
+
             return ResponseEntity.noContent().build();
         }
-        pedidoService.deletarPedido(id);
+        synchronized(pedidoService){
+            pedidoService.deletarPedido(id);
+        }
         return ResponseEntity.noContent().build();
     }
 

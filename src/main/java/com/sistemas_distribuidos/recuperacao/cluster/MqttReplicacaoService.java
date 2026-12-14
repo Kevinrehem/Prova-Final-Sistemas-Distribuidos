@@ -113,7 +113,7 @@ public class MqttReplicacaoService {
         }
     }
 
-    private void processarMensagemRecebida(String payloadJson) {
+    private synchronized void processarMensagemRecebida(String payloadJson) {
         if (clusterState.isLider())
             return;
 
