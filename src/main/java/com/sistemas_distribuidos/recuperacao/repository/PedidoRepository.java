@@ -10,12 +10,13 @@ import org.springframework.stereotype.Repository;
 import com.sistemas_distribuidos.recuperacao.model.Pedido;
 
 @Repository
-public interface PedidoRepository extends JpaRepository<Pedido,Integer>{
+public interface PedidoRepository extends JpaRepository<Pedido, Integer> {
     List<Pedido> findByAtivoTrue();
 
     Optional<Pedido> findByIdAndAtivoTrue(Integer id);
 
-    // Inicializa atomicLong do lider ao subir ou assumir liderança (mantém consistencia entre bancos)
+    // Inicializa atomicLong do lider ao subir ou assumir LIDERANCA (mantém
+    // consistencia entre bancos)
     @Query("SELECT COALESCE(MAX(p.id), 0) FROM Pedido p")
     Integer findMaxId();
 
@@ -23,6 +24,7 @@ public interface PedidoRepository extends JpaRepository<Pedido,Integer>{
     @Query("SELECT COALESCE(MAX(p.logSequencia), 0) FROM Pedido p")
     Long findMaxLogSequencia();
 
-    // Busca mudanças desde último log disponível no nó que voltou para recuperação do nó
+    // Busca mudanças desde último log disponível no Node que voltou para
+    // recuperação do Node
     List<Pedido> findByLogSequenciaGreaterThanOrderByLogSequenciaAsc(Long logSequencia);
 }

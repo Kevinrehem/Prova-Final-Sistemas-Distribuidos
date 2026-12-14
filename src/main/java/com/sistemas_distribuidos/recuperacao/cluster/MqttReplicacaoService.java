@@ -58,16 +58,14 @@ public class MqttReplicacaoService {
                 @Override
                 public void connectComplete(boolean reconnect, String serverURI) {
                     log.info("[MQTT]: Node {} conectado ao broker {} (reconnect={})",
-                        clusterState.getNodeId(), serverURI, reconnect
-                    );
+                            clusterState.getNodeId(), serverURI, reconnect);
                     inscreverTopico();
                 }
-                
+
                 @Override
                 public void connectionLost(Throwable cause) {
                     log.warn("[MQTT]: conexão perdida no node {}: {}",
-                        clusterState.getNodeId(), cause.getMessage()
-                    );
+                            clusterState.getNodeId(), cause.getMessage());
                 }
 
                 @Override
@@ -84,32 +82,31 @@ public class MqttReplicacaoService {
 
         } catch (Exception e) {
             log.error("[MQTT]: Erro ao conectar ao broker {}: {}",
-                brokerUrl, e.getMessage()
-            );
+                    brokerUrl, e.getMessage());
         }
     }
 
     private void inscreverTopico() {
         try {
             mqttClient.subscribe(TOPICO_REPLICACAO, 1);
-            log.info("[MQTT]: inscrito no tópico {}", TOPICO_REPLICACAO);
+            log.info("[MQTT]: inscrito no topico {}", TOPICO_REPLICACAO);
         } catch (MqttException e) {
-            log.error("[MQTT]: Falha ao inscrever no tópico: {}", e.getMessage());
+            log.error("[MQTT]: Falha ao inscrever no topico: {}", e.getMessage());
         }
     }
 
     public void publicarReplicacao(Pedido pedido) {
-        if (!clusterState.isLider()) return;
+        if (!clusterState.isLider())
+            return;
         try {
 
             String json = objectMapper.writeValueAsString(pedido);
             MqttMessage msg = new MqttMessage(json.getBytes(StandardCharsets.UTF_8));
-            
+
             msg.setQos(1);
             mqttClient.publish(TOPICO_REPLICACAO, msg);
-            log.info("[MQTT]: Líder {} replicou Pedido id={} (logSequencia={})",
-                clusterState.getNodeId(), pedido.getId(), pedido.getLogSequencia()
-            );
+            log.info("[MQTT]: lider {} replicou Pedido id={} (logSequencia={})",
+                    clusterState.getNodeId(), pedido.getId(), pedido.getLogSequencia());
 
         } catch (Exception e) {
             log.error("[MQTT]: Erro ao publicar replicação: {}", e.getMessage());
@@ -117,66 +114,108 @@ public class MqttReplicacaoService {
     }
 
     private void processarMensagemRecebida(String payloadJson) {
-        if (clusterState.isLider()) return;
+        if (clusterState.isLider())
+            return;
 
         try {
-            
+
             Pedido pedidoRecebido = objectMapper.readValue(payloadJson, Pedido.class);
             long meuUltimoLog = pedidoRepository.findMaxLogSequencia();
 
             if (pedidoRecebido.getLogSequencia() > meuUltimoLog + 1) {
-                log.warn("[Sync]: Lacuna detectada (local={}, recebido={}). Puxando delta do líder...",
-                    meuUltimoLog, pedidoRecebido.getLogSequencia()
-                );
+                log.warn("[Sync]: Lacuna detectada (local={}, recebido={}). Puxando delta do lider...",
+                        meuUltimoLog, pedidoRecebido.getLogSequencia());
                 sincronizarComLider(pedidoRecebido.getLogSequencia());
                 return;
             }
 
-            if(pedidoRecebido.getLogSequencia() > meuUltimoLog) {
+            if (pedidoRecebido.getLogSequencia() > meuUltimoLog) {
                 pedidoService.aplicarReplicacao(pedidoRecebido);
                 log.info("[MQTT]: Seguidor {} aplicou pedido id={} (logSequencia={})",
-                    clusterState.getNodeId(), pedidoRecebido.getId(), pedidoRecebido.getLogSequencia()
-                );
+                        clusterState.getNodeId(), pedidoRecebido.getId(), pedidoRecebido.getLogSequencia());
             }
 
-        } catch(Exception e) {
+        } catch (Exception e) {
             log.error("[MQTT]: Erro ao processar replicação no seguidor: {}", e.getMessage(), e);
         }
     }
 
     public void sincronizarComLider(long logAlvoLider) {
-        if(clusterState.isLider()) return;
+        if (clusterState.isLider())
+            return;
         long meuUltimoLog = pedidoRepository.findMaxLogSequencia();
-        if (meuUltimoLog >= logAlvoLider) return;
+        if (meuUltimoLog >= logAlvoLider)
+            return;
 
         String urlLider = clusterState.getUrlLider();
-        if (urlLider == null || !clusterState.iniciarSincronizacao()) return;
+        if (urlLider == null || !clusterState.iniciarSincronizacao())
+            return;
 
         try {
-            log.info("[Sync] Nó {} sincronizando delta desde log {} até {} com lider {}",
-                clusterState.getNodeId(), meuUltimoLog, logAlvoLider, urlLider
-            );
+            log.info("[Sync] Node {} sincronizando delta desde log {} até {} com lider {}",
+                    clusterState.getNodeId(), meuUltimoLog, logAlvoLider, urlLider);
 
             List<Pedido> pendentes = restClient.get()
-                .uri(urlLider + "/cluster/sync?desde=" + meuUltimoLog)
-                .retrieve()
-                .body(new ParameterizedTypeReference<List<Pedido>>() {});
+                    .uri(urlLider + "/cluster/sync?desde=" + meuUltimoLog)
+                    .retrieve()
+                    .body(new ParameterizedTypeReference<List<Pedido>>() {
+                    });
 
             if (pendentes != null) {
-                for (Pedido p: pendentes) {
+                for (Pedido p : pendentes) {
                     pedidoService.aplicarReplicacao(p);
                 }
                 log.info("[Sync]: Node {} sincronizou {} operações com sucesso!",
-                    clusterState.getNodeId(), pendentes.size()
-                );
+                        clusterState.getNodeId(), pendentes.size());
             }
 
         } catch (Exception e) {
             log.error("[Sync]: Falha na sincronização com o lider {}: {}",
-                urlLider, e.getMessage()
-            );
+                    urlLider, e.getMessage());
         } finally {
             clusterState.finalizarSincronizacao();
+        }
+    }
+
+    public void sincronizarComPeersAntesDeLiderar() {
+        long meuUltimoLog = pedidoRepository.findMaxLogSequencia();
+
+        for (java.util.Map.Entry<Integer, String> peer : clusterState.getPeers().entrySet()) {
+            if (peer.getKey() == clusterState.getNodeId())
+                continue;
+            try {
+                @SuppressWarnings("unchecked")
+                java.util.Map<String, Object> status = restClient.get()
+                        .uri(peer.getValue() + "/cluster/status")
+                        .retrieve()
+                        .body(java.util.Map.class);
+
+                if (status != null && status.get("ultimoLogSequencia") != null) {
+                    long logPeer = ((Number) status.get("ultimoLogSequencia")).longValue();
+                    if (logPeer > meuUltimoLog) {
+                        log.info(
+                                "[Sync] Nó {} encontrou peer {} mais atualizado (local={}, peer={}). Sincronizando antes de assumir liderança...",
+                                clusterState.getNodeId(), peer.getKey(), meuUltimoLog, logPeer);
+
+                        List<Pedido> pendentes = restClient.get()
+                                .uri(peer.getValue() + "/cluster/sync?desde=" + meuUltimoLog)
+                                .retrieve()
+                                .body(new ParameterizedTypeReference<List<Pedido>>() {
+                                });
+
+                        if (pendentes != null) {
+                            for (Pedido p : pendentes) {
+                                pedidoService.aplicarReplicacao(p);
+                            }
+                            meuUltimoLog = pedidoRepository.findMaxLogSequencia();
+                            log.info("[Sync] Nó {} sincronizou {} operações com o peer {}!",
+                                    clusterState.getNodeId(), pendentes.size(), peer.getKey());
+                        }
+                    }
+                }
+            } catch (Exception e) {
+                log.debug("[Sync] Peer {} indisponível durante pré-sincronização.", peer.getKey());
+            }
         }
     }
 
@@ -186,9 +225,8 @@ public class MqttReplicacaoService {
             if (mqttClient != null && mqttClient.isConnected()) {
                 mqttClient.disconnect();
             }
-        } catch(Exception ignored){
+        } catch (Exception ignored) {
         }
     }
-
 
 }

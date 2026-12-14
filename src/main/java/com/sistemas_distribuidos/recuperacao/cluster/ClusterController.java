@@ -21,25 +21,23 @@ import lombok.RequiredArgsConstructor;
 @RestController
 @RequestMapping("/cluster")
 @RequiredArgsConstructor
-@Tag(name = "Cluster", description = "Endpoints internos de eleição heartbeat e ressincronização (comunicação entre servidores)")
+@Tag(name = "Cluster", description = "Endpoints internos de eleicao heartbeat e ressincronização (comunicação entre servidores)")
 public class ClusterController {
-    
 
     private final ClusterState clusterState;
     private final EleicaoService eleicaoService;
     private final MqttReplicacaoService mqttReplicacaoService;
     private final PedidoService pedidoService;
     private final PedidoRepository pedidoRepository;
-    
+
     @GetMapping("/status")
-    @Operation(summary = "Exibe o papel atual do nó (Líder/Seguidor) e seu último log")
+    @Operation(summary = "Exibe o papel atual do Node (lider/Seguidor) e seu último log")
     public ResponseEntity<?> status() {
         return ResponseEntity.ok(Map.of(
-            "nodeId", clusterState.getNodeId(),
-            "papel", clusterState.isLider() ? "LIDER" : "SEGUIDOR",
-            "liderAtualId", clusterState.getLiderAtualId(),
-            "ultimoLogSequencia", pedidoRepository.findMaxLogSequencia()
-        ));
+                "nodeId", clusterState.getNodeId(),
+                "papel", clusterState.isLider() ? "LIDER" : "SEGUIDOR",
+                "liderAtualId", clusterState.getLiderAtualId(),
+                "ultimoLogSequencia", pedidoRepository.findMaxLogSequencia()));
     }
 
     @PostMapping("/eleicao")
@@ -55,9 +53,10 @@ public class ClusterController {
     }
 
     @PostMapping("/heartbeat")
-    public ResponseEntity<Void> beatTheHeart( @RequestParam("liderId") int liderId, @RequestParam("ultimoLog") long ultimoLog) {
+    public ResponseEntity<Void> beatTheHeart(@RequestParam("liderId") int liderId,
+            @RequestParam("ultimoLog") long ultimoLog) {
         clusterState.beatTheHeart(liderId);
-        if(pedidoRepository.findMaxLogSequencia() < ultimoLog) {
+        if (pedidoRepository.findMaxLogSequencia() < ultimoLog) {
             mqttReplicacaoService.sincronizarComLider(ultimoLog);
         }
         return ResponseEntity.ok().build();

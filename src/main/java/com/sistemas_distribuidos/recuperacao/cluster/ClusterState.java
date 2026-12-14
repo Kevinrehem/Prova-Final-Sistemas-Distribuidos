@@ -33,13 +33,13 @@ public class ClusterState {
 
     @PostConstruct
     public void init() {
-        for (String entrada: peersBruto.split(",")) {
+        for (String entrada : peersBruto.split(",")) {
             String[] partes = entrada.trim().split("=");
             if (partes.length == 2) {
                 peers.put(Integer.parseInt(partes[0].trim()), partes[1].trim());
             }
         }
-        log.info("[ClusterState] Nó {} inicializado com peers {}", nodeId, peers);
+        log.info("[ClusterState] Node {} inicializado com peers {}", nodeId, peers);
     }
 
     public Map<Integer, String> getPeers() {
@@ -53,8 +53,8 @@ public class ClusterState {
     public void definirLider(int novoLiderId) {
         int anterior = liderAtualId.getAndSet(novoLiderId);
         ultimoHeartbeatRecebido.set(System.currentTimeMillis());
-        if(anterior != novoLiderId) {
-            log.info("[ClusterState]: Novo líder definido - nó {} (meu nodeId={})", novoLiderId, nodeId);
+        if (anterior != novoLiderId) {
+            log.info("[ClusterState]: Novo lider definido - Node {} (meu nodeId={})", novoLiderId, nodeId);
         }
 
     }
@@ -72,6 +72,7 @@ public class ClusterState {
             definirLider(liderId);
         }
         ultimoHeartbeatRecebido.set(System.currentTimeMillis());
+        log.info("\n\n[ClusterState]: **** HEARTBEAT (Lider: {}) ****\n\n", liderAtualId.get());
     }
 
     public long getTempoDesdeUltimoHeartbeat() {

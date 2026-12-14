@@ -51,7 +51,7 @@ public class PedidoController {
     private String obterUrlLiderOuErro() {
         String url = clusterState.getUrlLider();
         if (url == null) {
-            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Cluster em eleição");
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Cluster em eleicao");
         }
         return url;
     }

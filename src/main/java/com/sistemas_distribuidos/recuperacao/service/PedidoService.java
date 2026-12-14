@@ -42,15 +42,15 @@ public class PedidoService {
     private final AtomicLong geradorLogSequencia = new AtomicLong(0);
 
     public PedidoService(
-        PedidoRepository pedidoRepository,
-        ItemRepository itemRepository,
-        ClienteRepository clienteRepository,
-        @Lazy MqttReplicacaoService mqttReplicacaoService) {
-    this.pedidoRepository = pedidoRepository;
-    this.itemRepository = itemRepository;
-    this.clienteRepository = clienteRepository;
-    this.mqttReplicacaoService = mqttReplicacaoService;
-}
+            PedidoRepository pedidoRepository,
+            ItemRepository itemRepository,
+            ClienteRepository clienteRepository,
+            @Lazy MqttReplicacaoService mqttReplicacaoService) {
+        this.pedidoRepository = pedidoRepository;
+        this.itemRepository = itemRepository;
+        this.clienteRepository = clienteRepository;
+        this.mqttReplicacaoService = mqttReplicacaoService;
+    }
 
     @EventListener(ApplicationReadyEvent.class)
     public void inicializaContadores() {
@@ -176,7 +176,7 @@ public class PedidoService {
     }
 
     // Método que seguidores vão usar para processar mensagem de replicação vinda do
-    // líder
+    // lider
     @Transactional
     public void aplicarReplicacao(Pedido pedidoRecebido) {
         // Busca o registro local no banco do seguidor (se já existir)
@@ -198,7 +198,8 @@ public class PedidoService {
             pedidoLocal.getItensPedido().clear();
             alvo = pedidoLocal;
         } else {
-            // Pedido novo neste nó: zera a versão para o Hibernate inserir limpo (versão 0)
+            // Pedido novo neste Node: zera a versão para o Hibernate inserir limpo (versão
+            // 0)
             pedidoRecebido.setVersao(null);
             alvo = pedidoRecebido;
         }
@@ -231,13 +232,13 @@ public class PedidoService {
             }
         }
 
-        // Salva o pedido replicado e atualiza os contadores locais caso este nó vire
-        // líder no futuro
+        // Salva o pedido replicado e atualiza os contadores locais caso este Node vire
+        // lider no futuro
         pedidoRepository.save(alvo);
         sincronizarContadoresBanco();
     }
 
-    // Usado para recuperação de nó offline (pede o delta ao líder)
+    // Usado para recuperação de Node offline (pede o delta ao lider)
     public List<Pedido> buscarDeltaDesde(Long ultimoLogConhecido) {
         return pedidoRepository.findByLogSequenciaGreaterThanOrderByLogSequenciaAsc(ultimoLogConhecido);
     }
