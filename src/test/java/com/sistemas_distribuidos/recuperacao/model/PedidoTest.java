@@ -31,19 +31,28 @@ class PedidoTest {
         pedido.setId(100);
         pedido.setVersao(1L);
         pedido.setCliente(cliente);
-        pedido.setItensPedido(List.of(item));
+        ItemPedido itemPedido = ItemPedido.builder()
+                .id(1)
+                .pedido(pedido)
+                .item(item)
+                .quantidade(2)
+                .build();
+        pedido.setItensPedido(List.of(itemPedido));
         pedido.setAtivo(true);
         pedido.setEntregue(false);
         pedido.setCreatedAt(agora);
         pedido.setUpdatedAt(agora);
+        pedido.setLogSequencia(10L);
 
         assertEquals(100, pedido.getId());
         assertEquals(1L, pedido.getVersao());
         assertEquals(cliente, pedido.getCliente());
         assertEquals(1, pedido.getItensPedido().size());
+        assertEquals(itemPedido, pedido.getItensPedido().get(0));
         assertTrue(pedido.getAtivo());
         assertFalse(pedido.getEntregue());
         assertEquals(agora, pedido.getCreatedAt());
         assertEquals(agora, pedido.getUpdatedAt());
+        assertEquals(10L, pedido.getLogSequencia());
     }
 }
